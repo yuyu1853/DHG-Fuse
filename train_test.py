@@ -127,7 +127,10 @@ def add_feature_noise(graph_list, noise_level=0.01):
         return graph_list
     new_graph_list = []
     for g in graph_list:
-        g_new = g.clone()
+        # Only node features are changed below. local_var() gives this epoch
+        # independent feature frames while sharing the immutable graph
+        # structure, avoiding an expensive full GPU graph clone every epoch.
+        g_new = g.local_var()
         feat = g.nodes["sam"].data["feat"]
         noise = torch.randn_like(feat) * noise_level
         g_new.nodes["sam"].data["feat"] = feat + noise
@@ -202,7 +205,7 @@ def test_epoch(data_list, graph_list, te_idx, model_dict):
 # -------------------------
 # Main train-test loop
 # -------------------------
-def train_test(data_folder, view_list, num_class, lr_e,testonly, num_epoch):
+def train_test(data_folder, view_list, num_class, lr_e, testonly, num_epoch, checkpoint="1"):
     test_interval = 1
     num_view = len(view_list)
 
@@ -210,7 +213,7 @@ def train_test(data_folder, view_list, num_class, lr_e,testonly, num_epoch):
     model_dopout = 0.5
     # dataset-specific hyperparams
     if data_folder == "BRCA":
-        adj_cfg = [50, 0.7]
+        adj_cfg = [50, 0.2]
         dim_he_list = [400, 300, 200]
 
     if data_folder == "COADREAD":
@@ -247,25 +250,16 @@ def train_test(data_folder, view_list, num_class, lr_e,testonly, num_epoch):
         model_dopout=model_dopout, num_heads=num_heads
     )
     if testonly:
-        if data_folder == 'COADREAD':
-            model_dict["E1"].load_state_dict(torch.load("./model/COADREAD/1/ROSMAP_E1.pth"))
-            model_dict["E2"].load_state_dict(torch.load("./model/COADREAD/1/ROSMAP_E2.pth"))
-            model_dict["E3"].load_state_dict(torch.load("./model/COADREAD/1/ROSMAP_E3.pth"))
-            model_dict["C1"].load_state_dict(torch.load("./model/COADREAD/1/ROSMAP_C1.pth"))
-            model_dict["C2"].load_state_dict(torch.load("./model/COADREAD/1/ROSMAP_C2.pth"))
-            model_dict["C3"].load_state_dict(torch.load("./model/COADREAD/1/ROSMAP_C3.pth"))
-            model_dict["Fus"].load_state_dict(torch.load("./model/COADREAD/1/ROSMAP_Fus.pth"))
-        if data_folder == 'BRCA':
-            model_dict["E1"].load_state_dict(torch.load("./model/BRCA/1/BRCA_E1.pth"))
-            model_dict["E2"].load_state_dict(torch.load("./model/BRCA/1/BRCA_E2.pth"))
-            model_dict["E3"].load_state_dict(torch.load("./model/BRCA/1/BRCA_E3.pth"))
-            model_dict["C1"].load_state_dict(torch.load("./model/BRCA/1/BRCA_C1.pth"))
-            model_dict["C2"].load_state_dict(torch.load("./model/BRCA/1/BRCA_C2.pth"))
-            model_dict["C3"].load_state_dict(torch.load("./model/BRCA/1/BRCA_C3.pth"))
-            model_dict["Fus"].load_state_dict(torch.load("./model/BRCA/1/BRCA_Fus.pth"))
-        for m in model_dict:
-            if cuda:
-                model_dict[m].cuda()
+        device = torch.device("cuda:0" if cuda else "cpu")
+        checkpoint_dir = os.path.join("model", data_folder, str(checkpoint))
+        for module_name, module in model_dict.items():
+            checkpoint_path = os.path.join(
+                checkpoint_dir, f"{data_folder}_{module_name}.pth"
+            )
+            if not os.path.exists(checkpoint_path):
+                raise FileNotFoundError(checkpoint_path)
+            module.load_state_dict(torch.load(checkpoint_path, map_location=device))
+            module.to(device)
         te_prob = test_epoch(data_trte_list, graph_te_list, trte_idx["te"], model_dict)
 
         print("Test ACC: {:.3f}".format(accuracy_score(labels_trte[trte_idx["te"]], te_prob.argmax(1))))
