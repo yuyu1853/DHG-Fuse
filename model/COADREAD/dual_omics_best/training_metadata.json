@@ -1,0 +1,39 @@
+{
+  "dataset": "COADREAD",
+  "model_type": "dual_omics_adaptation",
+  "active_original_views": [
+    1,
+    3
+  ],
+  "module_view_mapping": {
+    "E1": "view_1_mRNA",
+    "C1": "view_1_mRNA_classifier",
+    "E2": "view_3_miRNA",
+    "C2": "view_3_miRNA_classifier",
+    "Fus": "mRNA_miRNA_fusion"
+  },
+  "selected_repeat": 4,
+  "total_repeats": 5,
+  "seed": 20261133,
+  "best_epoch": 61,
+  "epochs_per_repeat": 500,
+  "learning_rate": 0.0005,
+  "selection_rule": "accuracy, then weighted F1, then macro F1",
+  "train_samples": 186,
+  "internal_test_samples": 80,
+  "feature_dims_in_active_view_order": [
+    1479,
+    305
+  ],
+  "feature_order_files": [
+    "view_1_mRNA_feature_order.csv",
+    "view_3_miRNA_feature_order.csv"
+  ],
+  "metrics": {
+    "accuracy": 0.9875,
+    "f1_weighted": 0.9873904149620106,
+    "f1_macro": 0.9871420222092344,
+    "auc_ovr_weighted": 0.9947511312217194,
+    "auc_ovr_macro": 0.994894679357154
+  }
+}
